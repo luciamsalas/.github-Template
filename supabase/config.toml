@@ -385,6 +385,15 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# These functions are only ever invoked server-side (DB triggers / pg_cron)
+# with the service-role bearer, which is a valid JWT — so JWT verification
+# stays on and blocks anonymous callers.
+[functions.decide-event]
+verify_jwt = true
+
+[functions.send-push]
+verify_jwt = true
+
 [analytics]
 enabled = true
 port = 54327

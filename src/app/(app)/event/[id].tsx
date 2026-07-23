@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -19,6 +19,7 @@ import { useGroupMembers } from '@/features/groups/use-groups';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { formatDateOption, formatDeadline } from '@/lib/dates';
+import { eventDeepLink, whatsAppShareUrl } from '@/lib/share-links';
 
 export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -58,6 +59,18 @@ export default function EventDetailScreen() {
     ? event.event_date_options.find((option) => option.id === event.decided_option_id)
     : null;
 
+  const shareOnWhatsApp = () => {
+    if (!winningOption) return;
+    const dates = formatDateOption(winningOption.start_date, winningOption.end_date);
+    const message = t('export.whatsAppMessage', {
+      emoji: event.emoji,
+      title: event.title,
+      dates,
+      link: eventDeepLink(event.id),
+    });
+    Linking.openURL(whatsAppShareUrl(message));
+  };
+
   const confirmCancel = () => {
     Alert.alert(t('events.cancelEvent'), t('events.cancelEventConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -93,7 +106,14 @@ export default function EventDetailScreen() {
           <ThemedText type="subtitle">
             {formatDateOption(winningOption.start_date, winningOption.end_date)}
           </ThemedText>
-          {/* M4: WhatsApp share · M5: add-to-calendar buttons land here */}
+          <View style={styles.confirmedActions}>
+            <Button
+              title={t('export.shareWhatsApp')}
+              variant="secondary"
+              onPress={shareOnWhatsApp}
+            />
+            {/* M5: add-to-calendar (.ics + Google Calendar) buttons land here */}
+          </View>
         </Card>
       ) : null}
 
@@ -205,6 +225,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: { gap: Spacing.two, marginBottom: Spacing.three },
   confirmedCard: { gap: Spacing.one, marginBottom: Spacing.three },
+  confirmedActions: { marginTop: Spacing.two, gap: Spacing.two },
   section: { gap: Spacing.two, marginBottom: Spacing.four },
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   optionRow: { gap: Spacing.two },

@@ -58,6 +58,31 @@ RLS tests (Docker required): `npx supabase test db`. Manual fallback cases: `doc
 To regenerate DB types from a running local stack:
 `npx supabase gen types typescript --local > src/lib/database.types.ts`
 
+### Backend automation (Edge Functions + hooks)
+
+Decisions and notifications run server-side. DB triggers/cron call the Edge
+Functions through `private.invoke_edge()`, which reads two rows from the
+private `private.config` table. After `supabase start` (or deploy), set them:
+
+```sql
+insert into private.config (key, value) values
+  ('edge_base_url', 'http://host.docker.internal:54321/functions/v1'), -- local
+  ('service_role_key', '<service_role key from `supabase start`>')
+on conflict (key) do update set value = excluded.value;
+```
+
+For a hosted project use `https://<ref>.supabase.co/functions/v1` and the
+project's service-role key. Until these are set the hooks no-op (writes still
+succeed), so decisions won't fire — this is the #1 thing to configure locally.
+
+Serve/deploy functions: `npx supabase functions serve` (local, needs Deno) /
+`npx supabase functions deploy decide-event send-push`. The functions read
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from their runtime env
+(injected automatically by the platform; set in `.env` for local serve).
+
+- `decide-event`: `{ event_id }` (vote trigger) or `{ mode: "sweep" }` (cron every 5 min). Runs the pure `_shared/decision.ts`, confirms/marks undecided atomically, notifies.
+- `send-push`: `{ mode: "new_event", event_id }` (event insert trigger) or `{ mode: "reminders" }` (hourly cron, nudges non-voters ≤48h before deadline).
+
 ## Data model
 
 `profiles` (1:1 auth.users, auto-created by trigger) · `groups` (invite_code) · `group_members` (role creator|member) · `events` (status proposed|confirmed|cancelled|**undecided**, optional voting_deadline, decided_option_id) · `event_date_options` (2–5 per event, start/end date, single day = same date) · `votes` (unique member+option, boolean value) · `push_tokens`.
@@ -73,7 +98,7 @@ RLS: membership in `group_members` gates all reads/writes, via `security definer
 - [x] M1 Scaffold + Supabase local setup + Auth (email+password, magic link, profile with avatar)
 - [x] M2 Groups (create, invite link/code join, members, creator remove/delete)
 - [ ] M3 Event proposals + voting (realtime counts)
-- [ ] M4 Decision logic (Edge Function + pg_cron) + push notifications + WhatsApp share
+- [x] M4 Decision logic (Edge Function + pg_cron) + push notifications + WhatsApp share
 - [ ] M5 Group calendar + .ics/Google Calendar export + RLS tests + polish
 
 Phase 2 (later): English locale, OAuth Google Calendar sync, more.

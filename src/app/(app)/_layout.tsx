@@ -1,10 +1,12 @@
 import { Redirect, Stack } from 'expo-router';
 
 import { useSession } from '@/features/auth/auth-context';
+import { usePushRegistration } from '@/features/notifications/use-push-registration';
 import { t } from '@/i18n';
 
 export default function AppLayout() {
   const { session, loading } = useSession();
+  usePushRegistration();
 
   if (loading) return null;
   if (!session) return <Redirect href="/sign-in" />;
