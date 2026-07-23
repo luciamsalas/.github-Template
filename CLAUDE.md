@@ -71,7 +71,7 @@ RLS: membership in `group_members` gates all reads/writes, via `security definer
 **Phase 1 (MVP) — in progress**
 
 - [x] M1 Scaffold + Supabase local setup + Auth (email+password, magic link, profile with avatar)
-- [ ] M2 Groups (create, invite link/code join, members, creator remove/delete)
+- [x] M2 Groups (create, invite link/code join, members, creator remove/delete)
 - [ ] M3 Event proposals + voting (realtime counts)
 - [ ] M4 Decision logic (Edge Function + pg_cron) + push notifications + WhatsApp share
 - [ ] M5 Group calendar + .ics/Google Calendar export + RLS tests + polish
