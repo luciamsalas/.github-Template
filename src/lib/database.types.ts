@@ -147,7 +147,7 @@ export interface Database {
         };
         Insert: {
           option_id: string;
-          user_id: string;
+          user_id?: string;
           value: boolean;
         };
         Update: {

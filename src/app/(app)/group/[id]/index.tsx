@@ -9,13 +9,16 @@ import { Card } from '@/components/card';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { StatusBadge } from '@/components/status-badge';
 import { useUserId } from '@/features/auth/auth-context';
+import { useGroupEvents } from '@/features/events/use-events';
 import {
   useDeleteGroup,
   useGroup,
   useGroupMembers,
   useRemoveMember,
 } from '@/features/groups/use-groups';
+import { formatDateOption } from '@/lib/dates';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 
@@ -26,6 +29,7 @@ export default function GroupDetailScreen() {
   const userId = useUserId();
   const { data: group } = useGroup(id);
   const { data: members } = useGroupMembers(id);
+  const { data: events } = useGroupEvents(id);
   const removeMember = useRemoveMember(id);
   const deleteGroup = useDeleteGroup();
 
@@ -71,7 +75,36 @@ export default function GroupDetailScreen() {
     <Screen>
       <Stack.Screen options={{ title: group ? `${group.emoji} ${group.name}` : '' }} />
 
-      {/* Events land here with M3 */}
+      <View style={styles.section}>
+        <Button
+          title={t('events.propose')}
+          onPress={() => router.push({ pathname: '/group/[id]/new-event', params: { id } })}
+        />
+        {(events ?? []).map((event) => {
+          const winning = event.decided_option_id
+            ? event.event_date_options.find((option) => option.id === event.decided_option_id)
+            : null;
+          return (
+            <Card
+              key={event.id}
+              onPress={() => router.push({ pathname: '/event/[id]', params: { id: event.id } })}
+            >
+              <View style={styles.eventRow}>
+                <ThemedText style={styles.eventEmoji}>{event.emoji}</ThemedText>
+                <View style={styles.eventText}>
+                  <ThemedText type="smallBold">{event.title}</ThemedText>
+                  {winning ? (
+                    <ThemedText type="small" themeColor="success">
+                      {formatDateOption(winning.start_date, winning.end_date)}
+                    </ThemedText>
+                  ) : null}
+                </View>
+                <StatusBadge status={event.status} />
+              </View>
+            </Card>
+          );
+        })}
+      </View>
 
       <View style={styles.section}>
         <ThemedText type="smallBold" themeColor="textSecondary">
@@ -142,6 +175,9 @@ export default function GroupDetailScreen() {
 
 const styles = StyleSheet.create({
   section: { marginBottom: Spacing.four, gap: Spacing.two },
+  eventRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  eventEmoji: { fontSize: 28 },
+  eventText: { flex: 1, gap: Spacing.half },
   memberCard: { marginBottom: 0 },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   memberText: { flex: 1, gap: Spacing.half },
