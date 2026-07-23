@@ -93,13 +93,17 @@ RLS: membership in `group_members` gates all reads/writes, via `security definer
 
 ## Phase status
 
-**Phase 1 (MVP) — in progress**
+**Phase 1 (MVP) — complete** ✅
 
 - [x] M1 Scaffold + Supabase local setup + Auth (email+password, magic link, profile with avatar)
 - [x] M2 Groups (create, invite link/code join, members, creator remove/delete)
-- [ ] M3 Event proposals + voting (realtime counts)
+- [x] M3 Event proposals + voting (realtime counts)
 - [x] M4 Decision logic (Edge Function + pg_cron) + push notifications + WhatsApp share
-- [ ] M5 Group calendar + .ics/Google Calendar export + RLS tests + polish
+- [x] M5 Group calendar + .ics/Google Calendar export + RLS tests + polish
+
+Tests: 40 Jest cases (decision logic, vote progress, .ics builder, dates,
+i18n, backend messages). RLS: `supabase/tests/rls_test.sql` (pgTAP) +
+`docs/manual-rls-tests.md`.
 
 Phase 2 (later): English locale, OAuth Google Calendar sync, more.
 

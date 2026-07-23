@@ -16,6 +16,7 @@ export default function AppLayout() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="group/new" options={{ title: t('groups.create'), presentation: 'modal' }} />
       <Stack.Screen name="group/[id]/index" options={{ title: '' }} />
+      <Stack.Screen name="group/[id]/calendar" options={{ title: t('calendar.title') }} />
       <Stack.Screen
         name="group/[id]/new-event"
         options={{ title: t('events.propose'), presentation: 'modal' }}

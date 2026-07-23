@@ -8,6 +8,11 @@ import { StatusBadge } from '@/components/status-badge';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useUserId } from '@/features/auth/auth-context';
+import {
+  icsEventFor,
+  openGoogleCalendar,
+  shareIcs,
+} from '@/features/events/calendar-export';
 import { useCancelEvent, useEvent } from '@/features/events/use-events';
 import {
   countMembersDoneVoting,
@@ -71,6 +76,27 @@ export default function EventDetailScreen() {
     Linking.openURL(whatsAppShareUrl(message));
   };
 
+  const buildIcsEvent = () => {
+    if (!winningOption) return null;
+    return icsEventFor({
+      eventId: event.id,
+      title: event.title,
+      description: event.description,
+      startDate: winningOption.start_date,
+      endDate: winningOption.end_date,
+    });
+  };
+
+  const addToGoogle = () => {
+    const ics = buildIcsEvent();
+    if (ics) openGoogleCalendar(ics);
+  };
+
+  const addToIcs = async () => {
+    const ics = buildIcsEvent();
+    if (ics) await shareIcs(ics);
+  };
+
   const confirmCancel = () => {
     Alert.alert(t('events.cancelEvent'), t('events.cancelEventConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -107,12 +133,16 @@ export default function EventDetailScreen() {
             {formatDateOption(winningOption.start_date, winningOption.end_date)}
           </ThemedText>
           <View style={styles.confirmedActions}>
+            <ThemedText type="smallBold" themeColor="textSecondary">
+              {t('export.addToCalendar')}
+            </ThemedText>
+            <Button title={t('export.googleCalendar')} variant="secondary" onPress={addToGoogle} />
+            <Button title={t('export.icsFile')} variant="secondary" onPress={addToIcs} />
             <Button
               title={t('export.shareWhatsApp')}
               variant="secondary"
               onPress={shareOnWhatsApp}
             />
-            {/* M5: add-to-calendar (.ics + Google Calendar) buttons land here */}
           </View>
         </Card>
       ) : null}

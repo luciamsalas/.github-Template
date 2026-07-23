@@ -1,4 +1,4 @@
-import { format, parseISO } from 'date-fns';
+import { addDays, format, isSameMonth, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 /** Today as a YYYY-MM-DD string (local time). */
@@ -34,4 +34,21 @@ export function formatDateOption(startDate: string, endDate: string): string {
 /** '2026-08-14T18:00:00Z' → '14 ago 2026' (deadline display). */
 export function formatDeadline(isoTimestamp: string): string {
   return format(new Date(isoTimestamp), "d MMM yyyy, HH:mm'h'", { locale: es });
+}
+
+/** Inclusive list of 'YYYY-MM-DD' dates from start to end. Capped for safety. */
+export function enumerateDays(startDate: string, endDate: string): string[] {
+  const days: string[] = [];
+  let cursor = parseISO(startDate);
+  const end = parseISO(endDate);
+  for (let i = 0; i < 60 && cursor <= end; i += 1) {
+    days.push(format(cursor, 'yyyy-MM-dd'));
+    cursor = addDays(cursor, 1);
+  }
+  return days;
+}
+
+/** True when an ISO date falls inside the given month. */
+export function isInMonth(isoDate: string, month: Date): boolean {
+  return isSameMonth(parseISO(isoDate), month);
 }

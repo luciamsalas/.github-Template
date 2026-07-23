@@ -76,10 +76,21 @@ export default function GroupDetailScreen() {
       <Stack.Screen options={{ title: group ? `${group.emoji} ${group.name}` : '' }} />
 
       <View style={styles.section}>
-        <Button
-          title={t('events.propose')}
-          onPress={() => router.push({ pathname: '/group/[id]/new-event', params: { id } })}
-        />
+        <View style={styles.headerActions}>
+          <View style={styles.headerButton}>
+            <Button
+              title={t('events.propose')}
+              onPress={() => router.push({ pathname: '/group/[id]/new-event', params: { id } })}
+            />
+          </View>
+          <View style={styles.headerButton}>
+            <Button
+              title={t('calendar.title')}
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/group/[id]/calendar', params: { id } })}
+            />
+          </View>
+        </View>
         {(events ?? []).map((event) => {
           const winning = event.decided_option_id
             ? event.event_date_options.find((option) => option.id === event.decided_option_id)
@@ -175,6 +186,8 @@ export default function GroupDetailScreen() {
 
 const styles = StyleSheet.create({
   section: { marginBottom: Spacing.four, gap: Spacing.two },
+  headerActions: { flexDirection: 'row', gap: Spacing.two },
+  headerButton: { flex: 1 },
   eventRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   eventEmoji: { fontSize: 28 },
   eventText: { flex: 1, gap: Spacing.half },
