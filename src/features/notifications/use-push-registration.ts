@@ -8,16 +8,20 @@ import { Platform } from 'react-native';
 import { useSession } from '@/features/auth/auth-context';
 import { supabase } from '@/lib/supabase';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+function configureNotificationHandler(): void {
+  if (Platform.OS === 'web') return;
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
 async function registerForPush(userId: string): Promise<void> {
+  if (Platform.OS === 'web') return; // web push token flow is handled differently
   if (!Device.isDevice) return; // push tokens require a physical device
 
   if (Platform.OS === 'android') {
@@ -41,7 +45,7 @@ async function registerForPush(userId: string): Promise<void> {
   await supabase
     .from('push_tokens')
     .upsert(
-      { user_id: userId, expo_token: token, platform: Platform.OS },
+      { expo_token: token, platform: Platform.OS },
       { onConflict: 'user_id,expo_token' },
     );
 }
@@ -56,6 +60,10 @@ export function usePushRegistration() {
   const registered = useRef<string | null>(null);
 
   useEffect(() => {
+    configureNotificationHandler();
+  }, []);
+
+  useEffect(() => {
     const userId = session?.user.id;
     if (!userId || registered.current === userId) return;
     registered.current = userId;
@@ -65,6 +73,8 @@ export function usePushRegistration() {
   }, [session?.user.id]);
 
   useEffect(() => {
+    if (Platform.OS === 'web') return;
+
     const openFromData = (data: Record<string, unknown> | undefined) => {
       const eventId = data?.eventId;
       if (typeof eventId === 'string') {

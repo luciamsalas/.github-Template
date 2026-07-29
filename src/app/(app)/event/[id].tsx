@@ -1,10 +1,13 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Screen } from '@/components/screen';
 import { StatusBadge } from '@/components/status-badge';
+import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useUserId } from '@/features/auth/auth-context';
@@ -13,6 +16,12 @@ import {
   openGoogleCalendar,
   shareIcs,
 } from '@/features/events/calendar-export';
+import {
+  useAddComment,
+  useDeleteComment,
+  useEventComments,
+  useUpdateComment,
+} from '@/features/events/use-comments';
 import { useCancelEvent, useEvent } from '@/features/events/use-events';
 import {
   countMembersDoneVoting,
@@ -33,7 +42,11 @@ export default function EventDetailScreen() {
   const { data: event } = useEvent(id);
   const { data: votes } = useEventVotes(id);
   const { data: members } = useGroupMembers(event?.group_id ?? '');
+  const { data: comments } = useEventComments(id);
   const castVote = useCastVote(id);
+  const addComment = useAddComment(id);
+  const updateComment = useUpdateComment(id);
+  const deleteComment = useDeleteComment(id);
   const cancelEvent = useCancelEvent(id, event?.group_id);
   useEventRealtime(id);
 
@@ -171,7 +184,8 @@ export default function EventDetailScreen() {
         {event.event_date_options.map((option) => {
           const optionVotes = allVotes.filter((vote) => vote.option_id === option.id);
           const yesCount = optionVotes.filter((vote) => vote.value).length;
-          const myVote = optionVotes.find((vote) => vote.user_id === userId)?.value;
+          const myVoteRow = optionVotes.find((vote) => vote.user_id === userId);
+          const myVote = myVoteRow?.value;
           const isWinner = event.decided_option_id === option.id;
 
           return (
@@ -189,44 +203,14 @@ export default function EventDetailScreen() {
                   </ThemedText>
                 </View>
                 {isOpen ? (
-                  <View style={styles.voteButtons}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => castVote.mutate({ optionId: option.id, value: true })}
-                      style={[
-                        styles.voteButton,
-                        {
-                          backgroundColor:
-                            myVote === true ? theme.success : theme.backgroundElement,
-                        },
-                      ]}
-                    >
-                      <ThemedText
-                        type="small"
-                        style={{ color: myVote === true ? theme.textOnPrimary : theme.text }}
-                      >
-                        👍 {t('voting.yes')}
-                      </ThemedText>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => castVote.mutate({ optionId: option.id, value: false })}
-                      style={[
-                        styles.voteButton,
-                        {
-                          backgroundColor:
-                            myVote === false ? theme.danger : theme.backgroundElement,
-                        },
-                      ]}
-                    >
-                      <ThemedText
-                        type="small"
-                        style={{ color: myVote === false ? theme.textOnPrimary : theme.text }}
-                      >
-                        👎 {t('voting.no')}
-                      </ThemedText>
-                    </Pressable>
-                  </View>
+                  <VoteOption
+                    option={option}
+                    myVote={myVote}
+                    myComment={myVoteRow?.comment ?? undefined}
+                    onVote={(value, comment) =>
+                      castVote.mutate({ optionId: option.id, value, comment })
+                    }
+                  />
                 ) : null}
               </View>
             </Card>
@@ -247,7 +231,224 @@ export default function EventDetailScreen() {
           loading={cancelEvent.isPending}
         />
       ) : null}
+
+      <EventComments
+        comments={comments ?? []}
+        userId={userId}
+        isOpen={isOpen}
+        onAdd={(content) => addComment.mutate(content)}
+        onUpdate={(id, content) => updateComment.mutate({ id, content })}
+        onDelete={(id) => deleteComment.mutate(id)}
+        isAdding={addComment.isPending}
+      />
     </Screen>
+  );
+}
+
+function VoteOption({
+  option,
+  myVote,
+  myComment,
+  onVote,
+}: {
+  option: { id: string; start_date: string; end_date: string };
+  myVote: boolean | undefined;
+  myComment: string | undefined;
+  onVote: (value: boolean, comment?: string) => void;
+}) {
+  const theme = useTheme();
+  const [comment, setComment] = useState(myComment ?? '');
+  const hasComment = comment.trim().length > 0;
+
+  return (
+    <View style={styles.voteOption}>
+      <View style={styles.voteButtons}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onVote(true, hasComment ? comment : undefined)}
+          style={[
+            styles.voteButton,
+            { backgroundColor: myVote === true ? theme.success : theme.backgroundElement },
+          ]}
+        >
+          <ThemedText
+            type="small"
+            style={{ color: myVote === true ? theme.textOnPrimary : theme.text }}
+          >
+            👍 {t('voting.yes')}
+          </ThemedText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onVote(false, hasComment ? comment : undefined)}
+          style={[
+            styles.voteButton,
+            { backgroundColor: myVote === false ? theme.danger : theme.backgroundElement },
+          ]}
+        >
+          <ThemedText
+            type="small"
+            style={{ color: myVote === false ? theme.textOnPrimary : theme.text }}
+          >
+            👎 {t('voting.no')}
+          </ThemedText>
+        </Pressable>
+      </View>
+      <TextField
+        label={t('voting.addComment')}
+        placeholder={t('voting.commentPlaceholder')}
+        value={comment}
+        onChangeText={setComment}
+        multiline
+        style={styles.voteCommentInput}
+      />
+    </View>
+  );
+}
+
+function EventComments({
+  comments,
+  userId,
+  isOpen,
+  onAdd,
+  onUpdate,
+  onDelete,
+  isAdding,
+}: {
+  comments: import('@/features/events/use-comments').EventComment[];
+  userId: string;
+  isOpen: boolean;
+  onAdd: (content: string) => void;
+  onUpdate: (id: string, content: string) => void;
+  onDelete: (id: string) => void;
+  isAdding: boolean;
+}) {
+  const [draft, setDraft] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+
+  const handleAdd = () => {
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    onAdd(trimmed);
+    setDraft('');
+  };
+
+  const startEdit = (id: string, content: string) => {
+    setEditingId(id);
+    setEditDraft(content);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditDraft('');
+  };
+
+  const saveEdit = (id: string) => {
+    const trimmed = editDraft.trim();
+    if (!trimmed) return;
+    onUpdate(id, trimmed);
+    setEditingId(null);
+  };
+
+  const confirmDelete = (id: string) => {
+    Alert.alert(t('comments.delete'), t('common.delete'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.delete'), style: 'destructive', onPress: () => onDelete(id) },
+    ]);
+  };
+
+  return (
+    <View style={styles.section}>
+      <ThemedText type="smallBold" themeColor="textSecondary">
+        {t('comments.title')}
+      </ThemedText>
+
+      {comments.length === 0 ? (
+        <ThemedText themeColor="textSecondary">{t('comments.empty')}</ThemedText>
+      ) : (
+        comments.map((comment) => {
+          const isMine = comment.user_id === userId;
+          const isEdited = comment.updated_at !== comment.created_at;
+          return (
+            <Card key={comment.id}>
+              <View style={styles.commentHeader}>
+                <Avatar
+                  displayName={comment.profiles.display_name}
+                  avatarUrl={comment.profiles.avatar_url}
+                  size={28}
+                />
+                <View style={styles.commentMeta}>
+                  <ThemedText type="smallBold">{comment.profiles.display_name}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {formatDeadline(comment.created_at)}
+                    {isEdited ? ` · ${t('comments.edited')}` : ''}
+                  </ThemedText>
+                </View>
+                {isMine && isOpen ? (
+                  <View style={styles.commentActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => startEdit(comment.id, comment.content)}
+                    >
+                      <ThemedText type="small" themeColor="primary">
+                        {t('comments.edit')}
+                      </ThemedText>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => confirmDelete(comment.id)}
+                    >
+                      <ThemedText type="small" themeColor="danger">
+                        {t('comments.delete')}
+                      </ThemedText>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
+              {editingId === comment.id ? (
+                <View style={styles.commentEdit}>
+                  <TextField
+                    value={editDraft}
+                    onChangeText={setEditDraft}
+                    multiline
+                    style={styles.commentInput}
+                  />
+                  <View style={styles.commentEditButtons}>
+                    <Button title={t('comments.save')} onPress={() => saveEdit(comment.id)} />
+                    <Button
+                      title={t('comments.cancel')}
+                      variant="ghost"
+                      onPress={cancelEdit}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <ThemedText>{comment.content}</ThemedText>
+              )}
+            </Card>
+          );
+        })
+      )}
+
+      {isOpen ? (
+        <View style={styles.commentComposer}>
+          <TextField
+            placeholder={t('comments.placeholder')}
+            value={draft}
+            onChangeText={setDraft}
+            multiline
+            style={styles.commentInput}
+          />
+          <Button
+            title={t('comments.add')}
+            onPress={handleAdd}
+            loading={isAdding}
+            disabled={!draft.trim()}
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -260,6 +461,7 @@ const styles = StyleSheet.create({
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   optionRow: { gap: Spacing.two },
   optionInfo: { gap: Spacing.half },
+  voteOption: { gap: Spacing.two, flex: 1 },
   voteButtons: { flexDirection: 'row', gap: Spacing.two },
   voteButton: {
     flex: 1,
@@ -267,4 +469,12 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     alignItems: 'center',
   },
+  voteCommentInput: { minHeight: 60, paddingTop: Spacing.two },
+  commentHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginBottom: Spacing.two },
+  commentMeta: { flex: 1, gap: Spacing.half },
+  commentActions: { flexDirection: 'row', gap: Spacing.two },
+  commentInput: { minHeight: 64, paddingTop: Spacing.two },
+  commentEdit: { gap: Spacing.two },
+  commentEditButtons: { flexDirection: 'row', gap: Spacing.two },
+  commentComposer: { gap: Spacing.two },
 });

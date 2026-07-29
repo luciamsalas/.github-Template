@@ -41,9 +41,13 @@ export default function NewEventScreen() {
   const [month, setMonth] = useState(new Date());
 
   const addOption = (option: NewDateOption) => {
-    setOptions((current) =>
-      current.length >= MAX_OPTIONS ? current : [...current, option],
-    );
+    setOptions((current) => {
+      if (current.length >= MAX_OPTIONS) return current;
+      const exists = current.some(
+        (o) => o.start_date === option.start_date && o.end_date === option.end_date,
+      );
+      return exists ? current : [...current, option];
+    });
   };
 
   const onDayPress = (iso: string) => {

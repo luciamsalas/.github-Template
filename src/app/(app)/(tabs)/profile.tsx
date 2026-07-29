@@ -1,14 +1,15 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
-import { useUserId } from '@/features/auth/auth-context';
+import { useSession, useUserId } from '@/features/auth/auth-context';
 import { useProfile, useUpdateProfile } from '@/features/auth/use-profile';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
@@ -17,8 +18,34 @@ import { supabase } from '@/lib/supabase';
 
 export default function ProfileScreen() {
   const theme = useTheme();
+  const router = useRouter();
+  const { session } = useSession();
+
+  if (!session) {
+    return (
+      <Screen scroll={false}>
+        <View style={styles.center}>
+          <ThemedText themeColor="textSecondary" style={styles.errorText}>
+            {t('auth.signInRequired')}
+          </ThemedText>
+          <View style={styles.errorButton}>
+            <Button title={t('auth.signIn')} onPress={() => router.replace('/sign-in')} />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
+  return <AuthenticatedProfile theme={theme} />;
+}
+
+function AuthenticatedProfile({
+  theme,
+}: {
+  theme: ReturnType<typeof useTheme>;
+}) {
   const userId = useUserId();
-  const { data: profile, isLoading } = useProfile();
+  const { data: profile, isLoading, error } = useProfile();
   const updateProfile = useUpdateProfile();
   const [displayName, setDisplayName] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -67,11 +94,26 @@ export default function ProfileScreen() {
     }
   };
 
-  if (isLoading || !profile) {
+  if (isLoading) {
     return (
       <Screen scroll={false}>
         <View style={styles.center}>
           <ThemedText themeColor="textSecondary">{t('common.loading')}</ThemedText>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (error || !profile) {
+    return (
+      <Screen scroll={false}>
+        <View style={styles.center}>
+          <ThemedText themeColor="danger" style={styles.errorText}>
+            {error instanceof Error ? error.message : t('common.error')}
+          </ThemedText>
+          <View style={styles.errorButton}>
+            <SignOutButton />
+          </View>
         </View>
       </Screen>
     );
@@ -106,18 +148,49 @@ export default function ProfileScreen() {
       />
 
       <View style={styles.footer}>
-        <Button
-          title={t('auth.signOut')}
-          variant="danger"
-          onPress={() => supabase.auth.signOut()}
-        />
+        <SignOutButton />
       </View>
     </Screen>
   );
 }
 
+function SignOutButton() {
+  const router = useRouter();
+
+  const performSignOut = async () => {
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore errors from stale sessions; clear storage manually below.
+    }
+
+    if (Platform.OS === 'web') {
+      localStorage.clear();
+      sessionStorage.clear();
+      window.location.href = '/sign-in';
+    } else {
+      router.replace('/sign-in');
+    }
+  };
+
+  const handlePress = () => {
+    Alert.alert(t('auth.signOutConfirm'), t('auth.signOutConfirmMessage'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('auth.signOut'),
+        style: 'destructive',
+        onPress: performSignOut,
+      },
+    ]);
+  };
+
+  return <Button title={t('auth.signOut')} variant="danger" onPress={handlePress} />;
+}
+
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
+  errorText: { textAlign: 'center', marginBottom: Spacing.three },
+  errorButton: { width: '100%', maxWidth: 280 },
   avatarBlock: { alignItems: 'center', gap: Spacing.two, marginBottom: Spacing.four },
   avatar: {
     width: 112,

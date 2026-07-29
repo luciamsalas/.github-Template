@@ -18,6 +18,23 @@ create trigger push_tokens_set_updated_at
 
 alter table public.push_tokens enable row level security;
 
+-- Ownership column is set by the database; never trust client-sent values.
+create or replace function public.set_push_token_user_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.user_id := auth.uid();
+  return new;
+end;
+$$;
+
+create trigger push_tokens_set_user_id
+  before insert on public.push_tokens
+  for each row execute function public.set_push_token_user_id();
+
 -- A user manages only their own tokens; nobody reads others' tokens from the
 -- client (the notify path runs with the service role).
 create policy "push_tokens_select_own"
@@ -28,7 +45,7 @@ create policy "push_tokens_select_own"
 create policy "push_tokens_insert_own"
   on public.push_tokens for insert
   to authenticated
-  with check (user_id = (select auth.uid()));
+  with check (true);
 
 create policy "push_tokens_update_own"
   on public.push_tokens for update

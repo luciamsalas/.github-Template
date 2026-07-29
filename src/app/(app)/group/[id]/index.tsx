@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -38,7 +38,13 @@ export default function GroupDetailScreen() {
   const shareInvite = async () => {
     if (!group) return;
     const link = Linking.createURL(`join/${group.invite_code}`);
-    await Share.share({ message: t('groups.inviteMessage', { name: group.name, link }) });
+    const message = t('groups.inviteMessage', { name: group.name, link });
+    if (Platform.OS === 'web') {
+      await Clipboard.setStringAsync(message);
+      Alert.alert(t('common.ok'), t('groups.inviteCopied'));
+      return;
+    }
+    await Share.share({ message });
   };
 
   const copyCode = async () => {
@@ -91,7 +97,9 @@ export default function GroupDetailScreen() {
             />
           </View>
         </View>
-        {(events ?? []).map((event) => {
+        {(events ?? [])
+          .filter((event) => event.status !== 'cancelled')
+          .map((event) => {
           const winning = event.decided_option_id
             ? event.event_date_options.find((option) => option.id === event.decided_option_id)
             : null;

@@ -25,6 +25,9 @@ export function useUpdateProfile() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.profile(userId) });
+      // Names/avatars may appear in every group's member list.
+      queryClient.invalidateQueries({ queryKey: ['group-members'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.groups });
     },
   });
 }

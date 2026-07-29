@@ -18,4 +18,5 @@ export const queryKeys = {
   groupEvents: (groupId: string) => ['group-events', groupId] as const,
   event: (eventId: string) => ['event', eventId] as const,
   eventVotes: (eventId: string) => ['event-votes', eventId] as const,
+  eventComments: (eventId: string) => ['event-comments', eventId] as const,
 };

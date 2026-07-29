@@ -143,15 +143,17 @@ export interface Database {
           option_id: string;
           user_id: string;
           value: boolean;
+          comment: string | null;
           updated_at: string;
         };
         Insert: {
           option_id: string;
-          user_id?: string;
           value: boolean;
+          comment?: string | null;
         };
         Update: {
           value?: boolean;
+          comment?: string | null;
         };
         Relationships: [
           {
@@ -170,6 +172,39 @@ export interface Database {
           },
         ];
       };
+      event_comments: {
+        Row: {
+          id: string;
+          event_id: string;
+          user_id: string;
+          content: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          event_id: string;
+          content: string;
+        };
+        Update: {
+          content?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'event_comments_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: false;
+            referencedRelation: 'events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_comments_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       push_tokens: {
         Row: {
           user_id: string;
@@ -178,7 +213,6 @@ export interface Database {
           updated_at: string;
         };
         Insert: {
-          user_id: string;
           expo_token: string;
           platform: string;
         };

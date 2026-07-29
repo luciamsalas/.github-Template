@@ -1,7 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { useUserId } from '@/features/auth/auth-context';
 import { queryClient, queryKeys } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/lib/database.types';
@@ -26,13 +25,16 @@ export function useEventVotes(eventId: string) {
 }
 
 export function useCastVote(eventId: string) {
-  const userId = useUserId();
   return useMutation({
-    mutationFn: async (input: { optionId: string; value: boolean }) => {
+    mutationFn: async (input: { optionId: string; value: boolean; comment?: string }) => {
       const { error } = await supabase
         .from('votes')
         .upsert(
-          { option_id: input.optionId, user_id: userId, value: input.value },
+          {
+            option_id: input.optionId,
+            value: input.value,
+            comment: input.comment?.trim() || null,
+          },
           { onConflict: 'option_id,user_id' },
         );
       if (error) throw error;
@@ -44,9 +46,9 @@ export function useCastVote(eventId: string) {
 }
 
 /**
- * Live updates: refetch votes when anyone votes and refetch the event when
- * its status changes (e.g. the backend confirms it). RLS scopes what the
- * subscription can see; we simply invalidate on every relevant change.
+ * Live updates: refetch votes/comments when anyone changes them and refetch
+ * the event when its status changes (e.g. the backend confirms it). RLS scopes
+ * what the subscription can see; we simply invalidate on every relevant change.
  */
 export function useEventRealtime(eventId: string) {
   useEffect(() => {
@@ -57,6 +59,13 @@ export function useEventRealtime(eventId: string) {
         { event: '*', schema: 'public', table: 'votes' },
         () => {
           queryClient.invalidateQueries({ queryKey: queryKeys.eventVotes(eventId) });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'event_comments' },
+        () => {
+          queryClient.invalidateQueries({ queryKey: queryKeys.eventComments(eventId) });
         },
       )
       .on(

@@ -118,12 +118,12 @@ alter table public.group_members enable row level security;
 create policy "groups_select_members"
   on public.groups for select
   to authenticated
-  using (public.is_group_member(id));
+  using (created_by = auth.uid() or public.is_group_member(id));
 
 create policy "groups_insert_own"
   on public.groups for insert
   to authenticated
-  with check (created_by = (select auth.uid()));
+  with check (true);
 
 create policy "groups_update_creator"
   on public.groups for update

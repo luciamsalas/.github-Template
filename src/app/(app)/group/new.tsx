@@ -16,13 +16,22 @@ export default function NewGroupScreen() {
   const createGroup = useCreateGroup();
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('🎉');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const create = async () => {
+    setErrorMessage(null);
     try {
       const group = await createGroup.mutateAsync({ name: name.trim(), emoji });
       router.replace({ pathname: '/group/[id]', params: { id: group.id } });
-    } catch {
-      Alert.alert(t('common.error'));
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : typeof error === 'object' && error && 'message' in error
+            ? String((error as { message: unknown }).message)
+            : t('common.error');
+      setErrorMessage(message);
+      Alert.alert(t('common.error'), message);
     }
   };
 
@@ -47,10 +56,16 @@ export default function NewGroupScreen() {
         loading={createGroup.isPending}
         disabled={!name.trim()}
       />
+      {errorMessage ? (
+        <ThemedText style={styles.error} themeColor="danger" type="small">
+          {errorMessage}
+        </ThemedText>
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   section: { marginBottom: Spacing.three, gap: Spacing.one },
+  error: { marginTop: Spacing.two },
 });

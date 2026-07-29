@@ -60,6 +60,39 @@ as $$
   );
 $$;
 
+-- Ownership columns are set by the database; never trust client-sent values.
+create or replace function public.set_event_created_by()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.created_by := auth.uid();
+  return new;
+end;
+$$;
+
+create trigger events_set_created_by
+  before insert on public.events
+  for each row execute function public.set_event_created_by();
+
+create or replace function public.set_vote_user_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.user_id := auth.uid();
+  return new;
+end;
+$$;
+
+create trigger votes_set_user_id
+  before insert on public.votes
+  for each row execute function public.set_vote_user_id();
+
 -- An event accepts votes/options while proposed and before its deadline.
 create or replace function public.event_is_open(eid uuid)
 returns boolean
@@ -125,7 +158,6 @@ create policy "events_insert_members"
   to authenticated
   with check (
     public.is_group_member(group_id)
-    and created_by = (select auth.uid())
   );
 
 -- Clients may only cancel (event author or group creator, while proposed).
@@ -161,8 +193,7 @@ create policy "votes_insert_own"
   on public.votes for insert
   to authenticated
   with check (
-    user_id = (select auth.uid())
-    and public.is_event_member(public.option_event(option_id))
+    public.is_event_member(public.option_event(option_id))
     and public.event_is_open(public.option_event(option_id))
   );
 
@@ -177,6 +208,9 @@ create policy "votes_update_own"
     user_id = (select auth.uid())
     and public.event_is_open(public.option_event(option_id))
   );
+
+-- Vote comment column (added in 20260727000001_comments.sql) is covered by
+-- the same insert/update/delete policies as value.
 
 -- Realtime --------------------------------------------------------------------
 -- Live vote counts and status changes. RLS is enforced for postgres_changes.

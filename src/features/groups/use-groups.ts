@@ -58,7 +58,10 @@ export function useCreateGroup() {
   return useMutation({
     mutationFn: async (input: { name: string; emoji: string }) => {
       const { data, error } = await supabase.from('groups').insert(input).select().single();
-      if (error) throw error;
+      if (error) {
+        console.error('Create group error', { error, input });
+        throw error;
+      }
       return data;
     },
     onSuccess: () => {
